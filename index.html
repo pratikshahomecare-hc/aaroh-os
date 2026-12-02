@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aaroh OS · Pratiksha · safe-sync v10 · newest-first</title>
+<title>Aaroh OS · Pratiksha · safe-sync v11 · cloud-edit</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -2 40 42'%3E%3Ccircle cx='12' cy='28' r='9' stroke='%230F6E56' stroke-width='2' fill='none'/%3E%3Cline x1='12' y1='28' x2='12' y2='4' stroke='%230F6E56' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M12 10 Q19 6 17 0 Q8 4 12 10Z' fill='%231D9E75'/%3E%3Ccircle cx='12' cy='37' r='1.8' fill='%230F6E56' opacity='0.35'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -3698,6 +3698,7 @@ function _cloudLoad(){
     var count = Object.keys(cloudData).length;
     console.log('Supabase returned', count, 'keys');
     if(count === 0){ _sb.flush(); return; }
+    try{ applyCloudEdits(cloudData); }catch(e){}
     Object.keys(cloudData).forEach(function(k){
       try{
         var cv = cloudData[k];
@@ -6974,7 +6975,31 @@ function emCritReset(){
 // edited inside the app, so pulling them can never overwrite typing in
 // progress. Everything the user edits keeps the normal local-first path.
 
-var INBOUND_KEYS=['aaroh_mail_brief','aaroh_emr_inbound','aaroh_growth_inbound','aaroh_learn_digest','aaroh_money_week','aaroh_news','aaroh_skill','aaroh_groups'];
+var INBOUND_KEYS=['aaroh_mail_brief','aaroh_emr_inbound','aaroh_growth_inbound','aaroh_learn_digest','aaroh_money_week','aaroh_news','aaroh_skill','aaroh_groups','aaroh_cloud_edit'];
+
+// A deliberate cloud-side edit (made on purpose by Claude or from the database)
+// must be able to REPLACE the copy on this device. Without this, the rule
+// "the copy with more entries wins" brought removed items back. The cloud key
+// aaroh_cloud_edit = {stamp, keys:[...]} lists the keys whose cloud value is
+// the truth; each stamp is applied once per device. A backup is taken first.
+function applyCloudEdits(map){
+  try{
+    var raw=map&&map['aaroh_cloud_edit'];if(!raw||raw==='null')return [];
+    var ce=JSON.parse(raw);if(!ce||!ce.stamp||!Array.isArray(ce.keys))return [];
+    if(getLS('cloudedit_applied')===ce.stamp)return [];
+    var done=[];
+    ce.keys.forEach(function(k){var cv=map[k];if(typeof cv==='string'&&cv&&cv!=='null'){try{localStorage.setItem(k,cv);done.push(k);}catch(e){}}});
+    try{localStorage.setItem('cloudedit_applied',ce.stamp);}catch(e){}
+    if(done.length){
+      if(typeof netLoad==='function'&&(done.indexOf('aaroh_edu')>=0||done.indexOf('aaroh_hc')>=0)){netLoad();if(typeof renderHospitals==='function')renderHospitals();if(typeof renderColleges==='function')renderColleges();}
+      if(done.indexOf('aaroh_followups')>=0&&typeof loadFUs==='function'){loadFUs();if(typeof renderFUs==='function')renderFUs();}
+      if(done.indexOf('aaroh_priorities')>=0&&typeof loadPris==='function')loadPris();
+      if(typeof renderDashFollowUps==='function')renderDashFollowUps();
+      if(typeof showToast==='function')showToast();
+    }
+    return done;
+  }catch(e){return [];}
+}
 var _inLast=0,_inBusy=false;
 
 function pullInbound(){
@@ -6983,6 +7008,7 @@ function pullInbound(){
   _inBusy=true;
   return _sb.getAll().then(function(map){
     var changed=[];
+    applyCloudEdits(map);
     INBOUND_KEYS.forEach(function(k){
       var cv=map[k];
       if(!cv||cv==='null')return;
@@ -7938,6 +7964,7 @@ function autoSyncToCloud(){
   _sb.getAll().then(function(cloud){
     // Empty answer = cloud unreachable or not read; do nothing rather than guess.
     if(!cloud||!Object.keys(cloud).length)return;
+    applyCloudEdits(cloud);
     var keys=[];
     for(var i=0;i<localStorage.length;i++){
       var k=localStorage.key(i);
