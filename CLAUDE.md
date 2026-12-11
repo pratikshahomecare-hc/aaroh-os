@@ -16,7 +16,8 @@ time, and wait for her answer before giving the next step.
   with one row per data key (`user_id`, `data_key`, `data_value` as text,
   `updated_at`). Row-level security keeps each account's rows private.
   Important keys: `aaroh_edu` (Education Ecosystem, the college list),
-  `aaroh_hc` (hospitals), `aaroh_followups`, `aaroh_priorities`,
+  `aaroh_hc` (hospitals), `aaroh_tours`, `aaroh_meetings`, `aaroh_trainings`
+  (facility tours, meetings and trainings, in the cloud since v13), `aaroh_followups`, `aaroh_priorities`,
   `aaroh_wis_story`, `aaroh_wis_book`, `aaroh_mail_brief`, `aaroh_news`.
 - **Release number:** the tab title says `safe-sync vN · label`. Raise N by one
   in every change, so anyone can tell which version a tab is running.

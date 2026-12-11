@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aaroh OS · Pratiksha · safe-sync v12 · preview-guard</title>
+<title>Aaroh OS · Pratiksha · safe-sync v13 · cloud-tours</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -2 40 42'%3E%3Ccircle cx='12' cy='28' r='9' stroke='%230F6E56' stroke-width='2' fill='none'/%3E%3Cline x1='12' y1='28' x2='12' y2='4' stroke='%230F6E56' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M12 10 Q19 6 17 0 Q8 4 12 10Z' fill='%231D9E75'/%3E%3Ccircle cx='12' cy='37' r='1.8' fill='%230F6E56' opacity='0.35'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -5483,7 +5483,7 @@ function startLive(){
   setTimeout(function(){
     _cloudLoad().then(function(){
       loadPris();loadFUs();loadWis();loadOrgT();loadColleges();
-      if(typeof netLoad==='function'){netLoad();renderHospitals();renderColleges();renderDashFollowUps();}
+      if(typeof netLoad==='function'){netLoad();renderHospitals();renderColleges();renderDashFollowUps();if(typeof _renderNetExtra==='function')_renderNetExtra();}
       setTimeout(function(){
         if(typeof renderGrowth==='function')renderGrowth();
         if(typeof renderEMR==='function')renderEMR();
@@ -6121,15 +6121,36 @@ function netLoad(){
   try{var a=JSON.parse(getLS('aaroh_hc')||'null');if(Array.isArray(a)&&a.length)hospitals.splice.apply(hospitals,[0,hospitals.length].concat(a));}catch(e){}
   try{var b=JSON.parse(getLS('aaroh_edu')||'null');if(Array.isArray(b)&&b.length)colleges.splice.apply(colleges,[0,colleges.length].concat(b));}catch(e){}
   var fresh=!getLS('aaroh_hc')||!getLS('aaroh_edu');
+  // Facility tours, meetings and trainings (v13): before this they were kept
+  // only in this browser ('aarohOS_v2', never synced). They now live in their
+  // own cloud keys. A device that has no cloud copy yet seeds it once from
+  // what it holds, and the usual cloud-read rules decide between devices.
+  var freshNet=false;
+  _NET_EXTRA.forEach(function(x){
+    var raw=getLS(x[0]);
+    if(!raw){freshNet=true;return;}
+    try{var v=JSON.parse(raw);if(Array.isArray(v))x[1].splice.apply(x[1],[0,x[1].length].concat(v));}catch(e){}
+  });
   hospitals.forEach(_hcNorm);colleges.forEach(_eduNorm);
   if(typeof _gwNorm==='function'){hospitals.forEach(function(h){_gwNorm(h,'hc');});colleges.forEach(function(c){_gwNorm(c,'edu');});}
   if(fresh)netSave(true);
+  else if(freshNet)_netSaveExtra();
+}
+function _renderNetExtra(){
+  try{if(typeof renderTours==='function')renderTours(window._tourTab||'all');}catch(e){}
+  try{if(typeof renderMeetings==='function')renderMeetings(window._meetTab||'all');}catch(e){}
+  try{if(typeof renderTrainings==='function')renderTrainings(window._trainTab||'all');}catch(e){}
+}
+var _NET_EXTRA=[['aaroh_tours',tours],['aaroh_meetings',meetings],['aaroh_trainings',trainings]];
+function _netSaveExtra(){
+  _NET_EXTRA.forEach(function(x){saveLS(x[0],JSON.stringify(x[1]));});
 }
 function netSave(quiet){
   hospitals.forEach(_hcSyncLegacy);colleges.forEach(_eduSyncLegacy);
   try{saveAll();}catch(e){}
   saveLS('aaroh_hc',JSON.stringify(hospitals));
   saveLS('aaroh_edu',JSON.stringify(colleges));
+  _netSaveExtra();
   if(!quiet&&typeof showSaveToast==='function')showSaveToast();
 }
 
@@ -7033,7 +7054,7 @@ function applyCloudEdits(map){
     ce.keys.forEach(function(k){var cv=map[k];if(typeof cv==='string'&&cv&&cv!=='null'){try{localStorage.setItem(k,cv);done.push(k);}catch(e){}}});
     try{localStorage.setItem('cloudedit_applied',ce.stamp);}catch(e){}
     if(done.length){
-      if(typeof netLoad==='function'&&(done.indexOf('aaroh_edu')>=0||done.indexOf('aaroh_hc')>=0)){netLoad();if(typeof renderHospitals==='function')renderHospitals();if(typeof renderColleges==='function')renderColleges();}
+      if(typeof netLoad==='function'&&(done.indexOf('aaroh_edu')>=0||done.indexOf('aaroh_hc')>=0||done.indexOf('aaroh_tours')>=0||done.indexOf('aaroh_meetings')>=0||done.indexOf('aaroh_trainings')>=0)){netLoad();if(typeof _renderNetExtra==='function')_renderNetExtra();if(typeof renderHospitals==='function')renderHospitals();if(typeof renderColleges==='function')renderColleges();}
       if(done.indexOf('aaroh_followups')>=0&&typeof loadFUs==='function'){loadFUs();if(typeof renderFUs==='function')renderFUs();}
       if(done.indexOf('aaroh_priorities')>=0&&typeof loadPris==='function')loadPris();
       if(typeof renderDashFollowUps==='function')renderDashFollowUps();
