@@ -1,0 +1,84 @@
+# Runs on every proposed change (pull request) and on every change to main.
+# Nothing here touches the live site or the cloud data.
+name: Aaroh checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Page checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get the copy that is live now (for comparison)
+        if: github.event_name == 'pull_request'
+        run: git show origin/${{ github.base_ref }}:index.html > "$RUNNER_TEMP/live-index.html"
+
+      - name: Static checks (scripts valid, safety rules present, release number)
+        working-directory: tests
+        run: |
+          if [ -f "$RUNNER_TEMP/live-index.html" ]; then
+            node static-checks.mjs ../index.html "$RUNNER_TEMP/live-index.html"
+          else
+            node static-checks.mjs ../index.html
+          fi
+
+      - name: Sync tests (pretend cloud)
+        working-directory: tests
+        run: node logic-tests.mjs ../index.html
+
+      - name: Install the test browser
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Browser check (every page opens, preview writes nothing)
+        working-directory: tests
+        run: node browser-smoke.mjs ../index.html
+
+  preview-link:
+    name: Preview link
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post the preview link on the pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = context.payload.pull_request.head.sha;
+            const link = `https://raw.githack.com/${context.repo.owner}/${context.repo.repo}/${sha}/index.html`;
+            const marker = '<!-- aaroh-preview-link -->';
+            const body = [
+              marker,
+              `**Preview of this change:** ${link}`,
+              '',
+              'This copy is read-only: you can sign in and look at your real data, but nothing you change there is saved, and your live Aaroh is untouched. A yellow bar at the bottom shows you are on the preview.',
+              '',
+              `_Updated for commit ${sha.slice(0, 7)}._`,
+            ].join('\n');
+            await core.summary.addRaw(`Preview: ${link}`).write();
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number, per_page: 100 });
+            const mine = comments.find((c) => c.body && c.body.includes(marker));
+            if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });

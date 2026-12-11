@@ -1,0 +1,14 @@
+{
+  "name": "aaroh-checks",
+  "private": true,
+  "description": "Automatic checks for Aaroh OS. Run by GitHub Actions; not part of the live site.",
+  "type": "module",
+  "scripts": {
+    "static": "node static-checks.mjs ../index.html",
+    "logic": "node logic-tests.mjs ../index.html",
+    "browser": "node browser-smoke.mjs ../index.html"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}

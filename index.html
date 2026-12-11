@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aaroh OS · Pratiksha · safe-sync v11 · cloud-edit</title>
+<title>Aaroh OS · Pratiksha · safe-sync v12 · preview-guard</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -2 40 42'%3E%3Ccircle cx='12' cy='28' r='9' stroke='%230F6E56' stroke-width='2' fill='none'/%3E%3Cline x1='12' y1='28' x2='12' y2='4' stroke='%230F6E56' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M12 10 Q19 6 17 0 Q8 4 12 10Z' fill='%231D9E75'/%3E%3Ccircle cx='12' cy='37' r='1.8' fill='%230F6E56' opacity='0.35'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -3494,6 +3494,47 @@ body{background:linear-gradient(180deg,#E9F4EF 0,#F3F6F4 340px) fixed;background
 </div>
 
 <script>
+// ═══ PREVIEW GUARD ═════════════════════════════════════════════════════════
+// Only the live address may write to the cloud. Any other copy of this page
+// (a preview link for a change, a file opened from the Desktop, a test robot)
+// is READ-ONLY: it can sign in and show the real data, but it never saves
+// anything to the cloud, so it can never overwrite the live data. A
+// preview also keeps everything in this browser tab only (sessionStorage),
+// never in long-term browser storage, so it can never leave an old copy
+// behind and its sign-in ends when the tab is closed.
+// If the live address ever changes (for example a custom domain), update
+// AAROH_LIVE below in the same change, or the new address will be read-only.
+var AAROH_LIVE = { host:'pratikshahomecare-hc.github.io', path:'/aaroh-os' };
+var AAROH_PREVIEW = (function(){
+  try{
+    return !(location.protocol==='https:' &&
+             location.hostname===AAROH_LIVE.host &&
+             location.pathname.indexOf(AAROH_LIVE.path)===0);
+  }catch(e){ return true; }
+})();
+if(AAROH_PREVIEW){
+  try{
+    var _aarohTabStore=window.sessionStorage;
+    Object.defineProperty(window,'localStorage',{configurable:true,get:function(){return _aarohTabStore;}});
+  }catch(e){}
+}
+function _aarohPreviewBanner(){
+  if(!AAROH_PREVIEW)return;
+  try{
+    if(document.title.indexOf('PREVIEW')!==0)document.title='PREVIEW · '+document.title;
+    if(document.getElementById('aarohPreviewBar'))return;
+    var b=document.createElement('div');
+    b.id='aarohPreviewBar';
+    b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#FAEEDA;color:#5A3A06;'+
+      'border-top:2px solid #EF9F27;font:600 13px/1.4 DM Sans,system-ui,sans-serif;padding:8px 14px;text-align:center';
+    b.textContent='Preview copy: look around freely. Nothing you change here is saved to the cloud, and your live Aaroh is untouched.';
+    document.body.appendChild(b);
+  }catch(e){}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',_aarohPreviewBanner);
+else _aarohPreviewBanner();
+
 // ═══ AAROH OS — CLOUD SYNC (Supabase) ═══════════════════════════════════════
 var AAROH_CONFIG = {
   supabaseUrl: 'https://xsfljuakylxctytiozup.supabase.co',
@@ -3625,6 +3666,7 @@ var _sb = {
   _h:function(){return{'Content-Type':'application/json','apikey':this.key,'Authorization':'Bearer '+this._auth_tok(),'Prefer':'return=minimal,resolution=merge-duplicates'};},
   set:function(k,v){
     if(!this.ready)return Promise.resolve(null);
+    if(AAROH_PREVIEW)return Promise.resolve(null);   // preview copies never write
     var self=this;
     var val=typeof v==='string'?v:JSON.stringify(v);
     if(!this.hydrated){ this.pending[k]=val; return Promise.resolve(null); }
@@ -4563,7 +4605,7 @@ function showToast(){var t=document.getElementById('autoSaveToast');if(!t)return
 function saveLS(k,v){
   var str=typeof v==='string'?v:JSON.stringify(v);
   try{localStorage.setItem(k,str);}catch(e){}
-  if(typeof _sb!=='undefined'&&_sb.ready){
+  if(typeof _sb!=='undefined'&&_sb.ready&&!AAROH_PREVIEW){
     _sb.set(k,str).then(function(){
       var el=document.getElementById('syncStatus');
       if(el){el.textContent='☁ Synced';el.style.opacity='1';clearTimeout(el._t);el._t=setTimeout(function(){el.style.opacity='0';},2000);}
