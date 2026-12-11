@@ -1,0 +1,43 @@
+# After a change reaches main, wait for GitHub Pages to publish it, then open
+# the live site in a test browser and check every page. The test browser talks
+# to a pretend cloud only, so it never reads or changes the real data.
+# Also runs every morning, so a broken live page is noticed even on quiet days.
+name: Live site check
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '15 1 * * *'   # 07:00 in Kathmandu
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: Live site check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      LIVE_URL: https://pratikshahomecare-hc.github.io/aaroh-os/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Wait until the live site serves this version
+        working-directory: tests
+        run: node wait-for-live.mjs ../index.html "$LIVE_URL"
+
+      - name: Install the test browser
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Open every page on the live site
+        working-directory: tests
+        run: node browser-smoke.mjs "$LIVE_URL" --live
